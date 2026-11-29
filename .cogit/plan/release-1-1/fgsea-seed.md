@@ -7,6 +7,8 @@ acceptance:
 from: [DETK-0603]
 scope: [de_toolkit/enrich.py, tests/enrich/, +docs/tools/enrich.md, skills/detk/, +CHANGELOG]
 prev: [DETK-0603, release-1-0-1/fgsea-input]
+issue: 231
+visited: 424b5e5
 ---
 
 # fgsea takes --seed and records it

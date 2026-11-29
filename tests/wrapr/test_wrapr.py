@@ -28,12 +28,12 @@ def test_wrapr_cli_check(monkeypatch):
         wrapr.main(["detk-wrapr"])
 
     monkeypatch.setattr(wrapr, "check_r", lambda: False)
-    monkeypatch.setattr(wrapr, "check_r_package", lambda x: True)
+    monkeypatch.setattr(wrapr, "check_r_package", lambda x, rpath=None: True)
     with pytest.raises(SystemExit):
         wrapr.main(["detk-wrapr", "check"])
 
     monkeypatch.setattr(wrapr, "check_r", lambda: True)
-    monkeypatch.setattr(wrapr, "check_r_package", lambda x: False)
+    monkeypatch.setattr(wrapr, "check_r_package", lambda x, rpath=None: False)
     with pytest.raises(SystemExit):
         wrapr.main(["detk-wrapr", "check"])
 

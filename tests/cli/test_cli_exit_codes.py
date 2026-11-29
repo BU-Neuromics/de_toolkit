@@ -183,7 +183,7 @@ def test_missing_r_for_a_step_exits_1_naming_rscript(files, no_r):
 def test_missing_r_package_exits_1_naming_it(files, monkeypatch):
     monkeypatch.setattr(wrapr, "check_r", lambda: True)
     monkeypatch.setattr(wrapr, "get_r_path", lambda: "/usr/bin/Rscript")
-    monkeypatch.setattr(wrapr, "check_r_package", lambda pkg: False)
+    monkeypatch.setattr(wrapr, "check_r_package", lambda pkg, rpath=None: False)
     outcome = cli_adapter.run(("detk-wrapr", "check"))
     assert_failure(outcome, "detk-wrapr", "jsonlite")
 

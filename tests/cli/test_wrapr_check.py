@@ -43,7 +43,13 @@ def stub_r(tmp_path, monkeypatch):
 
 
 def check(*args):
+    "detk-wrapr check, in process: its exit code and its warnings and errors"
     return cli_adapter.run(("detk-wrapr", "check", *args))
+
+
+def check_logged(*args):
+    "detk-wrapr check as installed, so its stderr has the lines it logs at INFO"
+    return cli_adapter.run_console(("detk-wrapr", "check", *args))
 
 
 def found_lines(stderr):
@@ -51,7 +57,7 @@ def found_lines(stderr):
     lines = {}
     for line in stderr.splitlines():
         if " found: " in line:
-            message = line.split(": ", 2)[-1] if line.startswith("[") else line
+            message = line.split(": ", 1)[-1] if line.startswith("[") else line
             lines[message.split(" found: ")[0].split()[-1]] = message
     return lines
 
@@ -64,7 +70,7 @@ def test_without_a_method_check_keeps_its_exit_status(stub_r):
 
 
 def test_check_lists_each_method_package_as_found_or_missing(stub_r):
-    found = found_lines(check().stderr)
+    found = found_lines(check_logged().stderr)
     assert "found: True" in found["jsonlite"]
     assert "found: True" in found["fgsea"]
     assert "found: False" in found["DESeq2"]
@@ -106,7 +112,7 @@ def test_an_optional_package_missing_does_not_fail_its_method(tmp_path, monkeypa
     rscript = _stub(tmp_path / "bin", "jsonlite", "DESeq2", "SummarizedExperiment")
     monkeypatch.setenv("PATH", str(rscript.parent))
     monkeypatch.chdir(tmp_path)
-    outcome = check("--method", "deseq2")
+    outcome = check_logged("--method", "deseq2")
     assert outcome.code == 0, outcome.stderr
     assert "found: False" in found_lines(outcome.stderr)["BiocParallel"]
 
@@ -116,7 +122,8 @@ def test_several_methods_name_every_missing_package(stub_r):
     assert outcome.code == 1
     last = outcome.stderr.strip().splitlines()[-1]
     assert "DESeq2" in last and "logistf" in last
-    assert "fgsea" not in last
+    # fgsea is found: no install hint for it
+    assert 'install("fgsea")' not in last
 
 
 def test_an_unknown_method_is_a_usage_error(stub_r):
@@ -139,7 +146,7 @@ def test_rpath_names_the_rscript_check_asks(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     monkeypatch.chdir(tmp_path)
     rscript = _stub(tmp_path / "bin", "jsonlite", "logistf")
-    outcome = check("--rpath", str(rscript), "--method", "firth")
+    outcome = check_logged("--rpath", str(rscript), "--method", "firth")
     assert outcome.code == 0, outcome.stderr
     assert str(rscript) in outcome.stderr
 

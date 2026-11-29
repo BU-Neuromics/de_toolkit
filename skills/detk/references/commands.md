@@ -7,7 +7,8 @@ version: description, usage, arguments, options, common options and
 examples.
 
 Every command also accepts the common options (all but `-d`/`--out-delim`
-for `detk-util record`, which writes no table):
+for `detk-util record`, which writes no table; the wrapr check subcommand
+takes only `--version` and the logging options):
 
 ```text
 common options:
@@ -399,17 +400,10 @@ options:
 usage: detk-wrapr check [options]
 
 options:
-  -h, --help         Print this help and exit
-  --rpath FILE       Path to the Rscript executable; found on the PATH when not
-                     given
-  --routput-dir DIR  Keep the files handed to and written by R in DIR, for
-                     debugging (when not given, a temporary directory deleted
-                     after the run)
-  --meta-in FILE     Sample information file for the columns of the counts, as
-                     other detk commands take it
-  --meta-out FILE    Destination of the sample information as the R script
-                     leaves it
-  --params-in FILE   JSON file of parameters handed to the R script
-  --params-out FILE  Destination of the JSON output parameters of the R script
-  --strict           Require the counts columns and the --meta-in rows to match
+  -h, --help     Print this help and exit
+  --rpath FILE   Path to the Rscript executable; found on the PATH when not
+                 given
+  --method WHAT  Exit 1 unless the R packages this detk method needs are
+                 installed; may be repeated (choices: deseq2, firth, fgsea, vst,
+                 rlog)
 ```

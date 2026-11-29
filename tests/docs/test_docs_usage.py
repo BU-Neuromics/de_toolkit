@@ -46,9 +46,11 @@ def test_common_options_block_matches_help():
 
 def test_every_subcommand_takes_the_common_options():
     # as docs/tools/index.md says: every subcommand, except that detk-util
-    # record, which writes no table, has no -d
+    # record, which writes no table, has no -d, and detk-wrapr check, which
+    # writes no table or report, has only --version and the logging options
     common = d.common_options()
     without_delim = "\n".join(line for line in common.splitlines() if "--out-delim" not in line)
+    check_only = ("--version", "--verbose", "--quiet", "--shut-up")
     for tool in d.PAGES.values():
         for sub in d.subcommands(tool) or [None]:
             argv = (tool, sub) if sub else (tool,)
@@ -58,6 +60,15 @@ def test_every_subcommand_takes_the_common_options():
                 assert got is not None and "--out-delim" not in got
                 assert [line.split()[0] for line in got.splitlines()] == [
                     line.split()[0] for line in without_delim.splitlines()
+                ]
+            elif argv == ("detk-wrapr", "check"):
+                assert got is not None
+                # the same lines as the common options', realigned
+                lines = got.splitlines()[1:]
+                assert [" ".join(line.split()) for line in lines] == [
+                    " ".join(line.split())
+                    for line in common.splitlines()[1:]
+                    if any(o in line for o in check_only)
                 ]
             else:
                 assert got == common, f"{' '.join(argv)} --help: common options differ"

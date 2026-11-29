@@ -7,11 +7,32 @@ name: Release
 # requires one-time setup on PyPI (project de_toolkit -> repo
 # BU-Neuromics/de_toolkit, workflow release.yml, environment pypi) and a
 # `pypi` environment in the repo settings.
+#
+# The installed package is run from counts to a validated crate
+# (tests/release/check_installed_chain.py, #237): on the built wheel before
+# publishing (wheel-chain; publish waits for it) and on the version PyPI
+# serves after publishing (pypi-chain). Either failing fails the run.
+#
+# Only a pushed v* tag publishes. A pull request that changes this workflow or
+# the check builds the wheel and runs wheel-chain; a manual run
+# (workflow_dispatch) with a released version also runs pypi-chain against
+# that version: both are dry runs of the release that publish nothing.
 
 on:
   push:
     tags:
       - "v*"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - .github/workflows/release.yml
+      - tests/release/**
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "A version on PyPI to run pypi-chain against (e.g. 1.0.1); nothing is published"
+        required: true
+        type: string
 
 # least privilege (CodeQL actions/missing-workflow-permissions): jobs read the
 # repository only; publish adds id-token: write for Trusted Publishing and
@@ -61,9 +82,77 @@ jobs:
           name: dist
           path: dist/*
 
+  # the built wheel, installed into a clean venv beside R, from counts to a
+  # validated crate with its lineage traced; publish waits for it
+  wheel-chain:
+    name: built wheel, counts to a validated crate
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # only the check script, outside the workspace root's import path; the
+      # package under test is the wheel, never this checkout
+      - uses: actions/checkout@v4
+        with:
+          path: checkout
+          sparse-checkout: tests/release
+
+      - name: Download dist artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Set up micromamba with R packages
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          condarc: |
+            channels:
+              - conda-forge
+              - bioconda
+          environment-name: detk-r
+          create-args: >-
+            python=3.12
+            r-base
+            r-jsonlite
+            r-data.table
+            bioconductor-deseq2
+            bioconductor-fgsea
+
+      - name: Install the wheel and the validator into clean venvs
+        shell: bash -el {0}
+        run: |
+          python -m venv "$RUNNER_TEMP/detk"
+          "$RUNNER_TEMP/detk/bin/pip" install --quiet --no-cache-dir dist/*.whl
+          python -m venv "$RUNNER_TEMP/validator"
+          "$RUNNER_TEMP/validator/bin/pip" install --quiet --no-cache-dir "roc-validator==$ROC_VALIDATOR"
+        env:
+          ROC_VALIDATOR: "0.11.3"  # the version uv.lock pins
+
+      - name: Run counts to a validated crate
+        shell: bash -el {0}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(basename dist/*.whl | cut -d- -f2)"
+          fi
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/detk/bin/python" -I "$GITHUB_WORKSPACE/checkout/tests/release/check_installed_chain.py" \
+            --version "$VERSION" --validator "$RUNNER_TEMP/validator/bin/rocrate-validator" \
+            --forbid "$GITHUB_WORKSPACE" "$RUNNER_TEMP/chain"
+
+      - name: Upload the chain's report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-chain-report
+          path: ${{ runner.temp }}/chain
+          if-no-files-found: ignore
+
   publish:
     name: publish to PyPI (Trusted Publishing)
-    needs: build
+    needs: [ build, wheel-chain ]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -80,7 +169,8 @@ jobs:
 
   attach-to-release:
     name: attach dist to GitHub Release
-    needs: build
+    needs: [ build, wheel-chain ]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -102,3 +192,84 @@ jobs:
           else
             echo "No GitHub Release exists for tag $GITHUB_REF_NAME; skipping upload."
           fi
+
+  # the version PyPI serves, installed into a clean venv beside R, from counts
+  # to a validated crate with its lineage traced: after publish on a tag, or
+  # against inputs.version on a manual run
+  pypi-chain:
+    name: PyPI release, counts to a validated crate
+    needs: publish
+    if: >-
+      !cancelled() && (needs.publish.result == 'success'
+      || (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: checkout
+          sparse-checkout: tests/release
+
+      - name: Set up micromamba with R packages
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          condarc: |
+            channels:
+              - conda-forge
+              - bioconda
+          environment-name: detk-r
+          create-args: >-
+            python=3.12
+            r-base
+            r-jsonlite
+            r-data.table
+            bioconductor-deseq2
+            bioconductor-fgsea
+
+      - name: The version to check
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$INPUT_VERSION"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*([a-z0-9.+-]*)$ ]]; then
+            echo "not a version: $VERSION"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # PyPI can take a few minutes to serve a new upload: retry for up to
+      # ten minutes, then fail
+      - name: Install de_toolkit==VERSION from PyPI and the validator into clean venvs
+        shell: bash -el {0}
+        run: |
+          python -m venv "$RUNNER_TEMP/detk"
+          for i in $(seq 1 20); do
+            if "$RUNNER_TEMP/detk/bin/pip" install --quiet --no-cache-dir \
+                --index-url https://pypi.org/simple "de_toolkit==$VERSION"; then
+              break
+            fi
+            if [ "$i" = 20 ]; then echo "de_toolkit==$VERSION is not on PyPI"; exit 1; fi
+            sleep 30
+          done
+          python -m venv "$RUNNER_TEMP/validator"
+          "$RUNNER_TEMP/validator/bin/pip" install --quiet --no-cache-dir "roc-validator==$ROC_VALIDATOR"
+        env:
+          ROC_VALIDATOR: "0.11.3"  # the version uv.lock pins
+
+      - name: Run counts to a validated crate
+        shell: bash -el {0}
+        run: |
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/detk/bin/python" -I "$GITHUB_WORKSPACE/checkout/tests/release/check_installed_chain.py" \
+            --version "$VERSION" --validator "$RUNNER_TEMP/validator/bin/rocrate-validator" \
+            --forbid "$GITHUB_WORKSPACE" "$RUNNER_TEMP/chain"
+
+      - name: Upload the chain's report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pypi-chain-report
+          path: ${{ runner.temp }}/chain
+          if-no-files-found: ignore

@@ -118,7 +118,7 @@ extra `-v`) gives a new one. Ids change with each detk version.
 
 ### Document schema
 
-The envelope is versioned (`schema_version`, currently **1.2**) and specified
+The envelope is versioned (`schema_version`, currently **1.2**, and 1.3 for a document with [checksums](#checksums-of-each-steps-files)) and specified
 by a JSON Schema shipped inside the package at `de_toolkit/module_schema.json`
 ([view on GitHub](https://github.com/BU-Neuromics/de_toolkit/blob/main/de_toolkit/module_schema.json)).
 Required fields:
@@ -142,6 +142,7 @@ Optional fields:
 | `workdir` | string | the directory the command ran in, **relative to the report directory**: `..` for the default `./detk_report` |
 | `in_file_path`, `out_file_path`, `column_data_path` | string | the input, output and column data files, **relative to `workdir`** (a path typed as absolute is written relative too) |
 | `in_file_paths`, `out_file_paths` | array | since 1.1: every input and output file of a step with several, each relative to `workdir`; written by [`detk-util record`](tools/util.md#record) and by each command that reads or writes a file besides its primary input and output (annotate's mapping file, gather's per-sample files, fgsea's results file, the fpkm and tpm lengths file, a `--size-factors`, `--rda` or `--plot-output` file), and left out otherwise; their first entries are also `in_file_path` and `out_file_path` |
+| `checksums` | array | since 1.3: the `path` (relative to `workdir`), `sha256` and `size` in bytes of each file the step read or wrote, taken when the step ended; written only when [checksums were asked for](#checksums-of-each-steps-files), and then `schema_version` is 1.3 |
 
 So a file's location is the report directory, then `workdir`, then the
 path: `detk_report/../counts.csv`. No recorded path is absolute, whether you
@@ -238,10 +239,12 @@ module JSON:
 - a step recorded by [`detk-util record`](tools/util.md#record) is a
   `CreateAction` whose instrument is the external tool, with its version,
   and lists every file it was given with `-i` and `-o`
-- only the files `detk-util record` checksummed carry `sha256` and
-  `contentSize`: the inputs and outputs of a step it recorded. The files of
-  detk commands carry neither, unless a recorded step also read or wrote
-  the same file
+- a file carries `sha256` and `contentSize` only when a step checksummed
+  it: the inputs and outputs of a step
+  [`detk-util record`](tools/util.md#record) recorded, and every file of a
+  detk command run with [`DETK_CHECKSUMS=1`](#checksums-of-each-steps-files).
+  When one step wrote a file and another read it, the writer's checksum is
+  the one given
 
 The crate is rooted in the report directory, so each report directory has
 its own crate: two analyses run in one directory with different
@@ -271,6 +274,34 @@ publishing.
 a sync tool such as [datapin]), the report directory in the deposit *is* a
 valid RO-Crate whose references reach the data beside it, so the archived
 object remains machine-readable provenance, not just a pile of CSVs.
+
+### Checksums of each step's files
+
+detk records the SHA-256 of each file a command read or wrote when you ask
+for it (DETK-0604), by setting `DETK_CHECKSUMS=1` in the environment once
+for the whole analysis:
+
+```bash
+export DETK_CHECKSUMS=1
+detk-filter -o filtered.csv 'mean(all) > 10' counts.csv
+detk-norm deseq2 -o norm.csv filtered.csv
+detk-report generate
+```
+
+Each command then hashes its inputs, its sample information file and its
+outputs when it finishes, writes them in its module JSON as `checksums`
+(`schema_version` 1.3) and the crate gives each of those `File` entities
+its `sha256` and `contentSize` (adding the Workflow Run terms to the
+crate's `@context`). Any of `1`, `true`, `yes` or `on` turns it on; unset,
+empty or anything else leaves it off, and the output is as in 1.0: no file
+has a checksum. Standard output is no file and has none.
+
+Hashing reads every file once more, which takes time on large count
+matrices; that is why it is off by default. A checksum is a record of the
+file as the step left it, so set the variable for every step: a step run
+without it leaves its files unchecksummed. `detk-util record` checksums the
+files of the external command it records whether the variable is set or
+not.
 
 [Process Run Crate]: https://www.researchobject.org/workflow-run-crate/profiles/process_run_crate/
 [Workflow Run RO-Crate]: https://www.researchobject.org/workflow-run-crate/

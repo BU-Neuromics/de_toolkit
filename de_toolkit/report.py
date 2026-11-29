@@ -92,6 +92,50 @@ from .version import __version__
 # relative to workdir (DETK-0280). A 1.1 document's absolute workdir still
 # resolves the same way: joined to the report directory, it is itself
 MODULE_SCHEMA_VERSION = "1.2"
+# 1.3 adds the optional checksums (DETK-0604); a document written without
+# them is a 1.2 document, as before, so only one that has them says 1.3
+CHECKSUMS_SCHEMA_VERSION = "1.3"
+
+# the environment variable that asks every native detk command to record
+# the SHA-256 of each file it read or wrote (DETK-0604)
+CHECKSUMS_ENV = "DETK_CHECKSUMS"
+_CHECKSUMS_ON = ("1", "true", "yes", "on")
+
+
+def checksums_requested():
+    "Whether DETK_CHECKSUMS asks for checksums: 1, true, yes or on (any case)"
+    return os.environ.get(CHECKSUMS_ENV, "").strip().lower() in _CHECKSUMS_ON
+
+
+def file_digest(path):
+    "The SHA-256 checksum (hex) and size in bytes of the file at *path*"
+    h = hashlib.sha256()
+    size = 0
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+            size += len(block)
+    return h.hexdigest(), size
+
+
+def _checksums(paths, workdir):
+    """The checksum of each file in *paths* (module JSON paths, relative to
+    *workdir*), once each, in order: ``path``, ``sha256`` and ``size``.
+    Standard streams and the stdout marker are no file; a path that is not a
+    file (not written, or a directory) is left out with a warning."""
+    out, seen = [], set()
+    for path in paths:
+        if not isinstance(path, str) or path in ("", "-", STDOUT_MARKER) or path in seen:
+            continue
+        seen.add(path)
+        full = os.path.join(workdir, path)
+        if not os.path.isfile(full):
+            logger.warning("no checksum for %s: not a file", path)
+            continue
+        sha256, size = file_digest(full)
+        out.append({"path": path, "sha256": sha256, "size": size})
+    return out
+
 
 # setup logging, null on the library level
 logger = logging.getLogger(__name__)
@@ -383,6 +427,17 @@ class DetkModuleJSON:
             if key in paths:
                 self.out_d[key] = paths[key]
 
+        # each file the step read or wrote, checksummed on request
+        # (DETK-0604), after the step wrote its outputs; detk-util record
+        # checksums its own files (DETK-0061), in its properties
+        if checksums_requested() and module.name != "record":
+            read = paths.get("in_file_paths") or [paths["in_file_path"]]
+            wrote = paths.get("out_file_paths") or [paths["out_file_path"]]
+            self.out_d["checksums"] = _checksums(
+                [*read, paths["column_data_path"], *wrote], workdir
+            )
+            self.out_d["schema_version"] = CHECKSUMS_SCHEMA_VERSION
+
     def write(self, indent=None):
         """
         Write out the module JSON to file.
@@ -402,6 +457,9 @@ class DetkModuleJSON:
         - ``column_data_path``: path to the column data file used, if available
         - ``in_file_paths``, ``out_file_paths``: every input and output file,
           for a step with several (optional, schema 1.1)
+        - ``checksums``: the ``path``, ``sha256`` and ``size`` of each input
+          and output file, when ``DETK_CHECKSUMS=1`` asked for them
+          (optional, schema 1.3, DETK-0604)
 
         Every file path is relative to ``workdir`` (schema 1.2, DETK-0280).
         """

@@ -19,7 +19,9 @@ and as a standalone executable (`detk stats ...` ≡ `detk-stats ...`):
 ## Common options
 
 Every subcommand accepts these options in addition to its own (except
-`detk-util record`, which writes no table and so has no `-d`); its
+`detk-util record`, which writes no table and so has no `-d`, and
+`detk-wrapr check`, which writes no table or report and so takes only
+`--version` and the logging options); its
 `--help` lists them under `common options:`. A tool's page shows each
 subcommand's own part of its help: the usage, the positional arguments
 and the options. See [Stability](../index.md#stability) for what help

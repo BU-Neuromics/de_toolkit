@@ -13,6 +13,7 @@ complete detk \
         'c/--format=/(csv table)/' \
         'c/--plot-output=/f/' \
         'c/--rpath=/f/' \
+        'c/--method=/(deseq2 firth fgsea vst rlog)/' \
         'c/--meta-in=/f/' \
         'c/--meta-out=/f/' \
         'c/--params-in=/f/' \
@@ -23,7 +24,7 @@ complete detk \
         'c/--on-mismatch=/(error fill drop)/' \
         'c/-i=/f/' \
         'c/--input=/f/' \
-        'c/--/(abs ascending base bins blind color-col column column-data-output cores density dev drop-unmapped filter-unannotated format gene-wise-disp help idcol input iters last-term-only log map-from map-to maxSize meta-in meta-out minSize multilevel name-from no-report norm-counts nperm on-mismatch out-delim output p-max params-in params-out percentile plot-output pseudocount quiet rda report-dir routput-dir rpath shrink-factor shut-up size-factors standardize statcol strict strip-versions tool tool-version verbose version)/' \
+        'c/--/(abs ascending base bins blind color-col column column-data-output cores density dev drop-unmapped filter-unannotated format gene-wise-disp help idcol input iters last-term-only log map-from map-to maxSize meta-in meta-out method minSize multilevel name-from no-report norm-counts nperm on-mismatch out-delim output p-max params-in params-out percentile plot-output pseudocount quiet rda report-dir routput-dir rpath shrink-factor shut-up size-factors standardize statcol strict strip-versions tool tool-version verbose version)/' \
         'c/-/(- a b c d f h i o p q v)/' \
         'n/-o/f/' \
         'n/--output/f/' \
@@ -35,6 +36,7 @@ complete detk \
         'n/--format/(csv table)/' \
         'n/--plot-output/f/' \
         'n/--rpath/f/' \
+        'n/--method/(deseq2 firth fgsea vst rlog)/' \
         'n/--meta-in/f/' \
         'n/--meta-out/f/' \
         'n/--params-in/f/' \
@@ -208,15 +210,17 @@ complete detk-outlier \
 
 complete detk-wrapr \
         'c/--rpath=/f/' \
+        'c/--method=/(deseq2 firth fgsea vst rlog)/' \
         'c/--routput-dir=/d/' \
         'c/--meta-in=/f/' \
         'c/--meta-out=/f/' \
         'c/--params-in=/f/' \
         'c/--params-out=/f/' \
         'c/--report-dir=/d/' \
-        'c/--/(help meta-in meta-out no-report out-delim params-in params-out quiet report-dir routput-dir rpath shut-up strict verbose version)/' \
+        'c/--/(help meta-in meta-out method no-report out-delim params-in params-out quiet report-dir routput-dir rpath shut-up strict verbose version)/' \
         'c/-/(- d h q v)/' \
         'n/--rpath/f/' \
+        'n/--method/(deseq2 firth fgsea vst rlog)/' \
         'n/--routput-dir/d/' \
         'n/--meta-in/f/' \
         'n/--meta-out/f/' \

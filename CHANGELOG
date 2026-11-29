@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Added
+
+- `detk-wrapr check` lists each R package a detk method uses (DESeq2,
+  SummarizedExperiment, logistf, fgsea; BiocParallel as optional, for
+  `detk-de deseq2 --cores`) as found or missing, with the commands that use
+  it. `--method WHAT` (deseq2, firth, fgsea, vst or rlog; may be repeated)
+  makes check exit 1 when a package that method needs is missing, the error
+  naming each package and how to install it (`BiocManager::install(...)` or
+  `install.packages(...)`). 1.0.0's check exited 0 with R and jsonlite
+  alone, so it passed where `detk-de deseq2` and `detk-de firth` then
+  failed. Without `--method`, check exits as in 1.0.0 (#239)
+
+### Changed
+
+- `detk-wrapr check` takes only its own options, `--rpath` and `--method`,
+  and of the common options `--version` and the logging options. It no
+  longer accepts `--routput-dir`, `--meta-in`, `--meta-out`, `--params-in`,
+  `--params-out`, `--strict`, `-d/--out-delim`, `--report-dir` or
+  `--no-report`, which 1.0.0 accepted and ignored; `detk-wrapr run` keeps
+  them all (#239)
+
+### Fixed
+
+- `detk-wrapr check --rpath FILE` checks that Rscript and its packages;
+  1.0.0 accepted `--rpath` and checked the Rscript on the `PATH` (#239)
+
 ## 1.0.1 (unreleased)
 
 ### Behaviour changes

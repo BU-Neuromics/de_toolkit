@@ -9,11 +9,19 @@ them (run).
 # description and its examples
 SUBCOMMANDS = {
     "check": dict(
-        help="Check that Rscript and the jsonlite package are installed",
+        help="Check that R and the packages detk's R methods need are installed",
         description="""\
 Check that the Rscript executable is found and that the R package jsonlite,
-which the wrapr interface needs, is installed. Exits 1 if either is missing.""",
-        examples=[("Check the R installation detk will use", "detk-wrapr check")],
+which the wrapr interface needs, is installed; then list each R package a
+detk method uses as found or missing. Exits 1 if Rscript or jsonlite is
+missing, or if a package a method named with --method needs is missing.""",
+        examples=[
+            ("Check the R installation detk will use", "detk-wrapr check"),
+            (
+                "Check that detk-de deseq2 and detk-de firth can run",
+                "detk-wrapr check --method deseq2 --method firth",
+            ),
+        ],
     ),
     "run": dict(
         help="Run an R script with a counts matrix and parameters",
@@ -32,6 +40,33 @@ script's output goes to <out>.""",
 }
 
 
+# the detk methods that run R (detk-wrapr check --method): the command each
+# is, the R packages it needs, and those it uses only when asked (detk-de
+# deseq2 --cores runs DESeq2 in parallel with BiocParallel). The packages
+# these load in turn (fgsea's data.table and BiocParallel) come with them.
+R_METHODS = {
+    "deseq2": dict(command="detk-de deseq2", needs=("DESeq2",), optional=("BiocParallel",)),
+    "firth": dict(command="detk-de firth", needs=("logistf",), optional=()),
+    "fgsea": dict(command="detk-enrich fgsea", needs=("fgsea",), optional=()),
+    "vst": dict(
+        command="detk-transform vst", needs=("DESeq2", "SummarizedExperiment"), optional=()
+    ),
+    "rlog": dict(
+        command="detk-transform rlog", needs=("DESeq2", "SummarizedExperiment"), optional=()
+    ),
+}
+
+# the R packages that come from CRAN; the others are Bioconductor's
+CRAN_PACKAGES = {"jsonlite", "logistf"}
+
+
+def r_install_hint(pkg):
+    "How to install the R package *pkg*, as an R expression"
+    if pkg in CRAN_PACKAGES:
+        return f'install.packages("{pkg}")'
+    return f'BiocManager::install("{pkg}")'
+
+
 def build_parser():
     "The detk-wrapr command line parser"
     parser = DetkParser(prog="detk-wrapr", description=__doc__.strip())
@@ -41,58 +76,84 @@ def build_parser():
         sub = subs.add_parser(
             name, help=spec["help"], description=spec["description"], examples=spec["examples"]
         )
-        if name == "run":
-            sub.add_argument("rscript", metavar="<rscript>", help="The R script to run")
-            sub.add_argument(
-                "counts_in",
-                metavar="<counts_in>",
-                nargs="?",
-                help="Counts file handed to the script: features in rows, samples in columns",
-            )
-            sub.add_argument(
-                "out", metavar="<out>", nargs="?", help="File the script writes its output to"
-            )
-        # both subcommands take every option, as the one docopt usage block
-        # they shared gave them
         sub.add_argument(
             "--rpath",
             metavar="FILE",
             help="Path to the Rscript executable; found on the PATH when not given",
         )
-        sub.add_argument(
-            "--routput-dir",
-            metavar="DIR",
-            help="Keep the files handed to and written by R in DIR, for debugging "
-            "(when not given, a temporary directory deleted after the run)",
-        )
-        sub.add_argument(
-            "--meta-in",
-            metavar="FILE",
-            help="Sample information file for the columns of the counts, as other "
-            "detk commands take it",
-        )
-        sub.add_argument(
-            "--meta-out",
-            metavar="FILE",
-            help="Destination of the sample information as the R script leaves it",
-        )
-        sub.add_argument(
-            "--params-in",
-            metavar="FILE",
-            help="JSON file of parameters handed to the R script",
-        )
-        sub.add_argument(
-            "--params-out",
-            metavar="FILE",
-            help="Destination of the JSON output parameters of the R script",
-        )
-        sub.add_argument(
-            "--strict",
-            action="store_true",
-            help="Require the counts columns and the --meta-in rows to match",
-        )
-        add_common_options(sub)
+        if name == "check":
+            add_check_arguments(sub)
+        else:
+            add_run_arguments(sub)
     return parser
+
+
+def add_check_arguments(sub):
+    "check's own options, and of the common options only those that act on it"
+    sub.add_argument(
+        "--method",
+        metavar="WHAT",
+        action="append",
+        choices=list(R_METHODS),
+        help="Exit 1 unless the R packages this detk method needs are installed; may be repeated",
+    )
+    # check writes no table and no report: the version and logging options
+    group = sub.add_argument_group("common options")
+    add_version_option(group)
+    # the logging options of add_common_options, which check shares
+    group.add_argument("-v", "--verbose", action="store_true", help="Make log output verbose")
+    group.add_argument(
+        "-q",
+        "--quiet",
+        action="store_true",
+        help="Turn off all logging except warnings and errors",
+    )
+    group.add_argument("--shut-up", action="store_true", help="Turn off ALL logging")
+
+
+def add_run_arguments(sub):
+    "run's positionals and options, and the common options"
+    sub.add_argument("rscript", metavar="<rscript>", help="The R script to run")
+    sub.add_argument(
+        "counts_in",
+        metavar="<counts_in>",
+        nargs="?",
+        help="Counts file handed to the script: features in rows, samples in columns",
+    )
+    sub.add_argument("out", metavar="<out>", nargs="?", help="File the script writes its output to")
+    sub.add_argument(
+        "--routput-dir",
+        metavar="DIR",
+        help="Keep the files handed to and written by R in DIR, for debugging "
+        "(when not given, a temporary directory deleted after the run)",
+    )
+    sub.add_argument(
+        "--meta-in",
+        metavar="FILE",
+        help="Sample information file for the columns of the counts, as other "
+        "detk commands take it",
+    )
+    sub.add_argument(
+        "--meta-out",
+        metavar="FILE",
+        help="Destination of the sample information as the R script leaves it",
+    )
+    sub.add_argument(
+        "--params-in",
+        metavar="FILE",
+        help="JSON file of parameters handed to the R script",
+    )
+    sub.add_argument(
+        "--params-out",
+        metavar="FILE",
+        help="Destination of the JSON output parameters of the R script",
+    )
+    sub.add_argument(
+        "--strict",
+        action="store_true",
+        help="Require the counts columns and the --meta-in rows to match",
+    )
+    add_common_options(sub)
 
 
 from collections import defaultdict
@@ -112,6 +173,7 @@ from .common import (
     add_command_options,
     add_common_options,
     add_subcommands,
+    add_version_option,
     parse_cli,
     read_id_table,
     set_logging,
@@ -164,9 +226,9 @@ def check_r():
     return get_r_path() is not None
 
 
-def check_r_package(pkg):
-    "Tests whether the R package *pkg* is installed."
-    r_path = get_r_path()
+def check_r_package(pkg, rpath=None):
+    "Tests whether the R package *pkg* is installed in *rpath*, or the Rscript on the PATH."
+    r_path = rpath or get_r_path()
     if r_path is None:
         # Rscript is not installed, so no R package can be available
         return False
@@ -700,23 +762,72 @@ def main(argv=sys.argv):
             wr.execute()
 
     elif args.subcommand == "check":
-        r = check_r()
+        check(rpath=args.rpath, methods=args.method or ())
 
-        if not r:
+
+def check(rpath=None, methods=()):
+    """
+    detk-wrapr check: log whether Rscript (*rpath*, or the one on the PATH)
+    and jsonlite are found, then each R package of :data:`R_METHODS` as found
+    or missing. Raises if Rscript or jsonlite is missing, or a package one of
+    *methods* needs; a package only some use (BiocParallel) never fails.
+    """
+    if rpath is not None:
+        if not (os.path.isfile(rpath) and os.access(rpath, os.X_OK)):
+            raise RscriptExecutableNotFound(
+                f"--rpath {rpath} is not an executable file, wrapr interface and "
+                "functions will not work"
+            )
+        r_path = rpath
+    else:
+        if not check_r():
             raise RscriptExecutableNotFound(
                 "Rscript executable not found, wrapr interface and functions will not work"
             )
+        r_path = get_r_path()
 
-        logger.info("R found: %s", r)
-        logger.info("R path: %s", get_r_path())
+    logger.info("R found: True")
+    logger.info("R path: %s", r_path)
 
-        jsonlite = check_r_package("jsonlite")
-        logger.info("jsonlite found: %s", jsonlite)
+    jsonlite = check_r_package("jsonlite", rpath=r_path)
+    logger.info("jsonlite found: %s", jsonlite)
+    if not jsonlite:
+        raise RPackageMissing(
+            "R package jsonlite must be installed, wrapr interface and functions will "
+            f"not work; install it in R with {r_install_hint('jsonlite')}"
+        )
 
-        if not jsonlite:
-            raise RPackageMissing(
-                "R package jsonlite must be installed, wrapr interface and functions will not work"
-            )
+    # each package, the commands that need it and those that may use it
+    needed_by, optional_for = {}, {}
+    for spec in R_METHODS.values():
+        for pkg in spec["needs"]:
+            needed_by.setdefault(pkg, []).append(spec["command"])
+        for pkg in spec["optional"]:
+            optional_for.setdefault(pkg, []).append(spec["command"])
+    found = {}
+    for pkg in [*needed_by, *(p for p in optional_for if p not in needed_by)]:
+        found[pkg] = check_r_package(pkg, rpath=r_path)
+        uses = []
+        if pkg in needed_by:
+            uses.append("needed by " + ", ".join(needed_by[pkg]))
+        if pkg in optional_for:
+            uses.append("optional for " + ", ".join(optional_for[pkg]))
+        logger.info("%s found: %s (%s)", pkg, found[pkg], "; ".join(uses))
+
+    missing = []
+    for method in methods:
+        for pkg in R_METHODS[method]["needs"]:
+            if not found[pkg] and pkg not in missing:
+                missing.append(pkg)
+    if missing:
+        asked = ", ".join(R_METHODS[m]["command"] for m in dict.fromkeys(methods))
+        raise RPackageMissing(
+            f"R package{'s' if len(missing) > 1 else ''} {', '.join(missing)} needed by "
+            f"{asked} {'are' if len(missing) > 1 else 'is'} missing; install "
+            + ("them" if len(missing) > 1 else "it")
+            + " in R with "
+            + "; ".join(r_install_hint(pkg) for pkg in missing)
+        )
 
 
 if __name__ == "__main__":

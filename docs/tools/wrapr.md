@@ -30,28 +30,38 @@ $ detk wrapr check
 R found: True
 R path: /usr/bin/Rscript
 jsonlite found: True
+DESeq2 found: True (needed by detk-de deseq2, detk-transform vst, detk-transform rlog)
+logistf found: False (needed by detk-de firth)
+fgsea found: True (needed by detk-enrich fgsea)
+SummarizedExperiment found: True (needed by detk-transform vst, detk-transform rlog)
+BiocParallel found: True (optional for detk-de deseq2)
 ```
 
 `detk wrapr check` reports whether `Rscript` (on the `PATH`, or the one
-`--rpath` names) and the jsonlite package are found:
+`--rpath` names) and the jsonlite package are found, and exits 1 if either
+is missing; then it lists each R package a detk method uses as found or
+missing. A missing method package does not fail check unless that method is
+named with `--method`: before running `detk-de firth`,
+
+```console
+$ detk wrapr check --method firth
+...
+detk-wrapr: error: R package logistf needed by detk-de firth is missing; install it in R with install.packages("logistf") (--verbose for the traceback)
+```
+
+BiocParallel is optional: `detk-de deseq2` uses it only with `--cores`, so
+`--method deseq2` does not fail without it.
 
 ```text
 usage: detk-wrapr check [options]
 
 options:
-  -h, --help         Print this help and exit
-  --rpath FILE       Path to the Rscript executable; found on the PATH when not
-                     given
-  --routput-dir DIR  Keep the files handed to and written by R in DIR, for
-                     debugging (when not given, a temporary directory deleted
-                     after the run)
-  --meta-in FILE     Sample information file for the columns of the counts, as
-                     other detk commands take it
-  --meta-out FILE    Destination of the sample information as the R script
-                     leaves it
-  --params-in FILE   JSON file of parameters handed to the R script
-  --params-out FILE  Destination of the JSON output parameters of the R script
-  --strict           Require the counts columns and the --meta-in rows to match
+  -h, --help     Print this help and exit
+  --rpath FILE   Path to the Rscript executable; found on the PATH when not
+                 given
+  --method WHAT  Exit 1 unless the R packages this detk method needs are
+                 installed; may be repeated (choices: deseq2, firth, fgsea, vst,
+                 rlog)
 ```
 
 [jsonlite]: https://cran.r-project.org/package=jsonlite

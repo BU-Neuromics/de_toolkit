@@ -456,7 +456,8 @@ OUTLIER = Command(
 )
 
 # --------------------------------------------------------------- detk-wrapr
-# one usage block serves both subcommands, so both accept every option
+# run takes every option; check only --rpath and --method, of the common
+# options only the version and logging ones (#239)
 _WRAPR_OPTS = (
     Opt("--rpath", None, "FILE"),
     Opt("--routput-dir", None, "DIR"),
@@ -469,7 +470,39 @@ _WRAPR_OPTS = (
 WRAPR = Command(
     "detk-wrapr",
     (
-        Sub("check", (), _WRAPR_OPTS),
+        Sub(
+            "check",
+            (),
+            (
+                Opt("--rpath", None, "FILE"),
+                Opt(
+                    "--method",
+                    None,
+                    "WHAT",
+                    choices=("deseq2", "firth", "fgsea", "vst", "rlog"),
+                    repeat=True,
+                ),
+            ),
+            lines=(
+                Line(
+                    ("--method", "deseq2", "--method", "firth"),
+                    {"method": ["deseq2", "firth"]},
+                    "--method may be repeated",
+                ),
+            ),
+            bad=(
+                Bad(("--method", "edger"), ("--method",), "edger is not a detk R method"),
+                Bad(("--meta-in", "x.csv"), ("--meta-in",), "check takes none of run's options"),
+                Bad(("--strict",), ("--strict",), "check takes none of run's options"),
+                Bad(("-d", ","), ("-d",), "check writes no table, so it takes no -d"),
+                Bad(
+                    ("--report-dir", "d"),
+                    ("--report-dir",),
+                    "check writes no report, so it takes no --report-dir",
+                ),
+            ),
+            without_common=("--out-delim", "--report-dir", "--no-report"),
+        ),
         Sub(
             "run",
             (Pos("rscript"), Pos("counts_in", optional=True), Pos("out", optional=True)),

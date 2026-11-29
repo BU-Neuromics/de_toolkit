@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 (2026-11-27)
+## 1.0.1 (2026-11-29)
 
 ### Behaviour changes
 
@@ -81,10 +81,14 @@ what a 1.0.0 user must change.
   reasoning (#226). Applied per feature (DETK-0861): a feature whose counts
   are all in samples over `p_max`, such as one counted in only one sample,
   is written as read and the log gives how many (the literal method would
-  zero it); `-p` below 1 / number of samples, or above 1, is a usage error
-  (exit 2) naming the bound, where 1.0.0 failed with
-  `max() iterable argument is empty`. The Python `shrink` and
-  `pmf_transform` raise `ValueError` for such a `p_max`, and
+  zero it). `-p` takes 1 / number of samples to 1, both included
+  (DETK-0861, DETK-1020): `-p` below 1 / number of samples, `-p 0` or `-p`
+  above 1 is a usage error (exit 2) naming the bound. 1.0.0 failed on a
+  small `-p` with `max() iterable argument is empty`, ran `-p` above 1 as a
+  no-op that exited 0, and silently took `-p 0` as the default. The Python
+  `shrink` and `pmf_transform` raise `ValueError` for a `p_max` below
+  1 / number of samples or above 1 (as in 1.0.0, a `p_max` of 0 or `None`
+  there takes the default), and
   `pmf_transform` no longer prints to stdout. **To change:** re-run
   `detk-outlier shrink` on anything 1.0.0 shrank, and anything downstream
   of it; pass `-p` between 1 / number of samples and 1.

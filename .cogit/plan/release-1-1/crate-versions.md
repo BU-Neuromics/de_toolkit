@@ -6,6 +6,8 @@ acceptance:
   - docs/report.md and CHANGELOG 1.1
 scope: [de_toolkit/wrapr.py, de_toolkit/crate.py, tests/report/, +docs/report.md, +CHANGELOG]
 prev: [release-1-0-1/crate-inputs]
+issue: 233
+visited: 424b5e5
 ---
 
 # The crate names R and the Bioconductor package versions

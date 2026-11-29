@@ -6,6 +6,8 @@ acceptance:
   - the job is shown to fail on a broken crate (a test or a dry run against a deliberately edited crate), and it runs in the 1.1 cut
 scope: [.github/workflows/release.yml, tests/, docs/dev/]
 prev: [release-1-0-1/lineage-test]
+issue: 237
+visited: 424b5e5
 ---
 
 # Release CI tests the published wheel from counts to a validated crate

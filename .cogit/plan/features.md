@@ -4,6 +4,8 @@ objective: 'detk covers more of a bulk RNA-seq DE analysis after 1.0: explicit c
 acceptance:
   - 'the feature candidates of the Phase 3 review not taken into 1.0 (#26, #27, #28), and the review follow-ups #44 and #164 (#45 moved to release-1-0-1), are each done or set aside with a reason'
 prev: [release]
+issue: 238
+visited: 424b5e5
 ---
 
 # Features after 1.0

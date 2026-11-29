@@ -339,7 +339,7 @@ Firth output has a `status` column and, for each model term, the columns
 DE results against a GMT file of gene sets:
 
 ```bash
-detk-enrich fgsea -i gene -c condition__treated__log2FoldChange -o fgsea_results.csv gene_sets.gmt deseq2_results.csv
+detk-enrich fgsea -i gene -c condition__treated__log2FoldChange --seed 1 -o fgsea_results.csv gene_sets.gmt deseq2_results.csv
 ```
 
 - `-i` is the column holding feature IDs (default: the first column) and `-c`
@@ -362,6 +362,12 @@ detk-enrich fgsea -i gene -c condition__treated__log2FoldChange -o fgsea_results
   that appears twice, so when several genes map to one ID keep one row per
   ID (the airway example shows the join); an ID that maps to several values
   gets them joined with `;` by annotate, which matches nothing in a GMT.
+- `detk-enrich fgsea` estimates p-values and NES by random sampling, so two
+  runs differ slightly. Since 1.1.0, `--seed N` makes a run repeatable; pass one so the
+  user can rerun the analysis and get the same table. Without it detk draws
+  a seed; either way the seed used is `seed` in the fgsea module JSON params
+  (in the report's `json/` directory), and passing it back with `--seed`
+  (and the same `-p`) repeats the run exactly. detk 1.0.x has no `--seed`.
 - `detk-enrich fgsea --filter-unannotated` drops genes absent from every gene
   set.
 - Ask the user for the gene set collection if none is given; do not invent

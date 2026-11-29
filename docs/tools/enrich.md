@@ -36,8 +36,20 @@ lists the results file as an input of the fgsea action and links the
 enrichment to the step that wrote its ranking. (In 1.0.0 the results file
 appeared only in the recorded command line.)
 
+fgsea estimates its p-values (and so NES and `padj`) by random sampling, so
+two runs of the same command differ slightly: on one synthetic table, NES
+2.1317 and 2.1233 for the same set. `--seed N` (since 1.1.0) makes a run
+repeatable: the same seed, inputs and options give the same table. Without
+`--seed`, detk draws a seed, uses it and logs it, so runs vary as they did in
+1.0 (DETK-0603). Either way the module JSON records the seed used in its
+params as `seed`, so any run can be repeated exactly by passing it back with
+`--seed`. Give the same `-p` too: the number of processes changes how
+fgsea splits its sampling.
+
 ```bash
 detk-enrich fgsea -o gsea_results.csv -i gene -c cond__treated__log2FoldChange msigdb_c2cp.gmt deseq2_results.csv
+# the same, repeatably
+detk-enrich fgsea --seed 1 -o gsea_results.csv -i gene -c cond__treated__log2FoldChange msigdb_c2cp.gmt deseq2_results.csv
 ```
 
 ```text
@@ -66,6 +78,10 @@ options:
   --maxSize N           maxSize argument to fgsea (default: 500)
   --nperm N             nperm argument to fgsea (default: 10000)
   --multilevel          Use the fgseaMultilevel function, not fgsea
+  --seed N              Seed for fgsea's random sampling, so a run can be
+                        repeated exactly (an integer from -2147483647 to
+                        2147483647); without it a seed is drawn. Either way the
+                        seed used is recorded in the report's module JSON params
   --routput-dir DIR     Directory to keep the R script, its inputs and outputs
                         in, for debugging
   --rda FILE            File to saveRDS() the fgsea result to

@@ -309,6 +309,10 @@ options:
   --maxSize N           maxSize argument to fgsea (default: 500)
   --nperm N             nperm argument to fgsea (default: 10000)
   --multilevel          Use the fgseaMultilevel function, not fgsea
+  --seed N              Seed for fgsea's random sampling, so a run can be
+                        repeated exactly (an integer from -2147483647 to
+                        2147483647); without it a seed is drawn. Either way the
+                        seed used is recorded in the report's module JSON params
   --routput-dir DIR     Directory to keep the R script, its inputs and outputs
                         in, for debugging
   --rda FILE            File to saveRDS() the fgsea result to

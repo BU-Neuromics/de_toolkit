@@ -22,7 +22,7 @@ _shtab_detk_norm_option_strings=(-h --help --version)
 _shtab_detk_de_deseq2_option_strings=(-h --help -o --output --routput-dir --rda --strict --norm-counts --last-term-only --gene-wise-disp --cores -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
 _shtab_detk_de_firth_option_strings=(-h --help -o --output --routput-dir --rda --strict --standardize --cores -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
 _shtab_detk_de_option_strings=(-h --help --version)
-_shtab_detk_enrich_fgsea_option_strings=(-h --help -o --output -p --cores -i --idcol -c --statcol -a --ascending --abs --filter-unannotated --minSize --maxSize --nperm --multilevel --routput-dir --rda -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
+_shtab_detk_enrich_fgsea_option_strings=(-h --help -o --output -p --cores -i --idcol -c --statcol -a --ascending --abs --filter-unannotated --minSize --maxSize --nperm --multilevel --seed --routput-dir --rda -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
 _shtab_detk_enrich_option_strings=(-h --help --version)
 _shtab_detk_transform_plog_option_strings=(-h --help -c --pseudocount -b --base -o --output -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
 _shtab_detk_transform_vst_option_strings=(-h --help -o --output --rda -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
@@ -1197,7 +1197,7 @@ complete -o bashdefault -F _shtab_detk_cmd_de detk-de
 
 _shtab_detk_cmd_enrich_subparsers=(fgsea)
 
-_shtab_detk_cmd_enrich_fgsea_option_strings=(-h --help -o --output -p --cores -i --idcol -c --statcol -a --ascending --abs --filter-unannotated --minSize --maxSize --nperm --multilevel --routput-dir --rda -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
+_shtab_detk_cmd_enrich_fgsea_option_strings=(-h --help -o --output -p --cores -i --idcol -c --statcol -a --ascending --abs --filter-unannotated --minSize --maxSize --nperm --multilevel --seed --routput-dir --rda -d --out-delim --report-dir --no-report --version -v --verbose -q --quiet --shut-up)
 _shtab_detk_cmd_enrich_option_strings=(-h --help --version)
 
 _shtab_detk_cmd_enrich_fgsea_pos_0_COMPGEN=_shtab_compgen_files

@@ -23,7 +23,7 @@ complete detk \
         'c/--on-mismatch=/(error fill drop)/' \
         'c/-i=/f/' \
         'c/--input=/f/' \
-        'c/--/(abs ascending base bins blind color-col column column-data-output cores density dev drop-unmapped filter-unannotated format gene-wise-disp help idcol input iters last-term-only log map-from map-to maxSize meta-in meta-out minSize multilevel name-from no-report norm-counts nperm on-mismatch out-delim output p-max params-in params-out percentile plot-output pseudocount quiet rda report-dir routput-dir rpath shrink-factor shut-up size-factors standardize statcol strict strip-versions tool tool-version verbose version)/' \
+        'c/--/(abs ascending base bins blind color-col column column-data-output cores density dev drop-unmapped filter-unannotated format gene-wise-disp help idcol input iters last-term-only log map-from map-to maxSize meta-in meta-out minSize multilevel name-from no-report norm-counts nperm on-mismatch out-delim output p-max params-in params-out percentile plot-output pseudocount quiet rda report-dir routput-dir rpath seed shrink-factor shut-up size-factors standardize statcol strict strip-versions tool tool-version verbose version)/' \
         'c/-/(- a b c d f h i o p q v)/' \
         'n/-o/f/' \
         'n/--output/f/' \
@@ -123,7 +123,7 @@ complete detk-enrich \
         'c/--routput-dir=/d/' \
         'c/--rda=/f/' \
         'c/--report-dir=/d/' \
-        'c/--/(abs ascending cores filter-unannotated help idcol maxSize minSize multilevel no-report nperm out-delim output quiet rda report-dir routput-dir shut-up statcol verbose version)/' \
+        'c/--/(abs ascending cores filter-unannotated help idcol maxSize minSize multilevel no-report nperm out-delim output quiet rda report-dir routput-dir seed shut-up statcol verbose version)/' \
         'c/-/(- a c d h i o p q v)/' \
         'n/-o/f/' \
         'n/--output/f/' \

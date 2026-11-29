@@ -4,6 +4,9 @@ by a statistic and test the gene sets of a GMT file for enrichment at the
 top or bottom of the ranking (fgsea).
 """
 
+# the seeds R's set.seed() takes: a 32-bit integer other than NA (-2^31)
+_SEED_MAX = 2**31 - 1
+
 todo = r"""
     detk-enrich fisher [options] <gmt_fn> <result_fn>
 """
@@ -29,12 +32,23 @@ in both GMT and result files. The user will likely have to provide:
 - -c COL: column in the results file that contains the statistics to
   use when computing enrichment, e.g. log2FoldChange
 
+fgsea estimates p-values (and so NES) by random sampling, so two runs of the
+same command differ slightly. --seed N makes a run repeatable; without it a
+seed is drawn. The seed a run used is in its module JSON params, so any run can
+be repeated with --seed (with the same -p, which changes how the sampling is
+split).
+
 fgsea: https://bioconductor.org/packages/release/bioc/html/fgsea.html""",
         examples=[
             (
                 "Rank the genes of deseq2_results.csv by log2FoldChange and test the "
                 "sets in genesets.gmt",
                 "detk-enrich fgsea -i gene -c log2FoldChange -o fgsea.csv "
+                "genesets.gmt deseq2_results.csv",
+            ),
+            (
+                "The same, repeatably: the same seed gives the same p-values and NES",
+                "detk-enrich fgsea -i gene -c log2FoldChange --seed 1 -o fgsea.csv "
                 "genesets.gmt deseq2_results.csv",
             ),
         ],
@@ -104,6 +118,13 @@ def build_parser():
         "--multilevel", action="store_true", help="Use the fgseaMultilevel function, not fgsea"
     )
     sub.add_argument(
+        "--seed",
+        metavar="N",
+        help="Seed for fgsea's random sampling, so a run can be repeated exactly "
+        f"(an integer from {-_SEED_MAX} to {_SEED_MAX}); without it a seed is drawn. "
+        "Either way the seed used is recorded in the report's module JSON params",
+    )
+    sub.add_argument(
         "--routput-dir",
         metavar="DIR",
         help="Directory to keep the R script, its inputs and outputs in, for debugging",
@@ -119,6 +140,7 @@ from functools import reduce
 import logging
 import math
 import os
+import secrets
 import pandas
 from pprint import pformat
 import tempfile
@@ -215,7 +237,15 @@ class GMT(OrderedDict):
 
 
 def fgsea(
-    gmt, stat, minSize=15, maxSize=500, nperm=10000, multilevel=False, nproc=None, rda_fn=None
+    gmt,
+    stat,
+    minSize=15,
+    maxSize=500,
+    nperm=10000,
+    multilevel=False,
+    nproc=None,
+    rda_fn=None,
+    seed=None,
 ):
     """
     Perform pre-ranked Gene Set Enrichment Analysis using the fgsea Bioconductor
@@ -237,12 +267,53 @@ def fgsea(
     - size: number of features in the feature set
     - leadingEdge: the leading edge features as defined by GSEA (string with
       space-separated feature names)
+
+    The p-values and NES are estimated by random sampling; *seed* (an
+    integer) makes the result repeatable, and without it a seed is drawn
+    (see :class:`FGSEARes`).
     """
-    obj = FGSEARes(gmt, stat, minSize, maxSize, nperm, multilevel, nproc, rda_fn)
+    obj = FGSEARes(
+        gmt,
+        stat,
+        minSize=minSize,
+        maxSize=maxSize,
+        nperm=nperm,
+        multilevel=multilevel,
+        nproc=nproc,
+        rda_fn=rda_fn,
+        seed=seed,
+    )
     return obj.output
 
 
+def check_seed(seed):
+    """
+    *seed* as an int, or a ValueError where it is not an integer R's
+    ``set.seed()`` takes (-2^31 + 1 to 2^31 - 1)
+    """
+    if isinstance(seed, bool) or int(seed) != seed:
+        raise ValueError(f"seed must be an integer, not {seed!r}")
+    seed = int(seed)
+    if not -_SEED_MAX <= seed <= _SEED_MAX:
+        raise ValueError(f"seed must be between {-_SEED_MAX} and {_SEED_MAX}, not {seed}")
+    return seed
+
+
+def draw_seed():
+    "A seed for a run given none: a random integer from 0 to 2^31 - 1 (DETK-0603)"
+    return secrets.randbelow(_SEED_MAX + 1)
+
+
 class FGSEARes(DetkModule):
+    """
+    fgsea run on the gene sets *gmt* and the ranking *stat*; see :func:`fgsea`.
+
+    fgsea's p-values and NES are estimated by random sampling, seeded with
+    R's ``set.seed(seed)``: the same *seed* (and *nproc*) gives the same
+    result. Without *seed* one is drawn (DETK-0603); either way the seed used
+    is in ``self["params"]["seed"]``, so any run can be repeated.
+    """
+
     @require_r("fgsea")
     def __init__(
         self,
@@ -256,7 +327,14 @@ class FGSEARes(DetkModule):
         filter_unannotated=False,
         rda_fn=None,
         routput_dir=None,
+        seed=None,
     ):
+        if seed is None:
+            seed = draw_seed()
+            logger.info("no seed given, drew seed %d (repeat this run with --seed %d)", seed, seed)
+        else:
+            seed = check_seed(seed)
+            logger.info("using seed %d", seed)
         self["params"] = {
             "minSize": minSize,
             "maxSize": maxSize,
@@ -264,6 +342,7 @@ class FGSEARes(DetkModule):
             "multilevel": multilevel,
             "nproc": nproc,
             "rda_fn": rda_fn,
+            "seed": seed,
         }
         self.gmt = gmt
         gmt_ids = reduce(lambda a, b: set(a).union(set(b)), (_.ids for _ in gmt.values()))
@@ -336,11 +415,15 @@ class FGSEARes(DetkModule):
             bp.param <- SerialParam()
         }
 
+        # fgsea's sampling draws on R's random number generator, and fgsea
+        # seeds its BiocParallel workers from it
+        set.seed(params$seed)
+
         ranks <- setNames(params$stat,params$id)
         pathways <- gmtPathways(params$gmt.fn)
 
         cat('relevant params:')
-        str(params[c('minSize','maxSize','sampleSize','nproc','multilevel')])
+        str(params[c('minSize','maxSize','sampleSize','nproc','multilevel','seed')])
 
         if(!is.null(params$multilevel) && params$multilevel==TRUE) {
             cat('running in multilevel mode')
@@ -392,6 +475,7 @@ class FGSEARes(DetkModule):
                 "nperm": nperm,
                 "rda.fn": rda_fn,
                 "nproc": nproc or 0,
+                "seed": seed,
             }
             logger.debug("fgsea wrapr params:\n%s", pformat(params))
             with wrapr(script, params=params, raise_on_error=True, routput_dir=routput_dir) as r:
@@ -504,6 +588,12 @@ def main(argv=sys.argv):
     stat = read_result_stat(args.result_fn, idcol=args.idcol, statcol=args.statcol)
 
     cores = None if args.cores is None else option_value(args, "cores")
+    seed = None
+    if args.seed is not None:
+        try:
+            seed = check_seed(option_value(args, "seed"))
+        except ValueError as e:
+            raise UsageError(f"argument --seed: {e}") from None
 
     if args.abs:
         logger.info("taking absolute value of statistic column due to --abs")
@@ -524,6 +614,7 @@ def main(argv=sys.argv):
         filter_unannotated=args.filter_unannotated,
         rda_fn=args.rda,
         routput_dir=args.routput_dir,
+        seed=seed,
     )
 
     # the ranking fgsea was given, as resolved from -c, -i and -a (DETK-0600)

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Added
+
+- `detk-enrich fgsea --seed N` seeds fgsea's random sampling, so a run can be
+  repeated exactly: the same seed, inputs and options (including `-p`) give
+  the same table. fgsea estimates p-values and NES by sampling; in 1.0 two
+  identical runs differed (on the audit's table, NES 2.1317 and 2.1233 for
+  the same set). Without `--seed`, detk draws a seed, uses it and logs it,
+  so a 1.0 command line varies run to run as before (DETK-0603). Either way
+  the fgsea module JSON params record the seed used as `seed`, so any run
+  can be replayed with `--seed`; the module JSON schema is unchanged. In the
+  Python API, `fgsea()` and `FGSEARes` take `seed=` (#231)
+
 ## 1.0.1 (unreleased)
 
 ### Behaviour changes

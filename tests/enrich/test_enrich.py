@@ -806,3 +806,166 @@ def test_fgsea_crate_lists_results_file_as_input(
     assert files == {"../gene_sets.gmt", "../de.csv"}
     assert graph["../de.csv"]["@type"] == "File"
     assert action["result"] == [{"@id": "../enrich.csv"}]
+
+
+# DETK-0603: fgsea estimates its p-values and NES by sampling, so on v1.0.0
+# two identical runs of 'detk-enrich fgsea -c condition__treated__stat' on the
+# audit's table differed ('up': NES 2.1317 and 2.1233; 'background': NES
+# -1.6130 and -1.6103). --seed N makes a run repeatable, and a run without
+# --seed draws a seed and records it in its module JSON params, so it can be
+# replayed. The audit's synthetic DESeq2 table (180 features, 3 sets of 25)
+# is kept in tests/enrich/data.
+AUDIT_DATA = os.path.join(os.path.dirname(__file__), "data")
+AUDIT_GMT = os.path.join(AUDIT_DATA, "audit_gene_sets.gmt")
+AUDIT_DE = os.path.join(AUDIT_DATA, "audit_deseq2_results.csv")
+
+
+def _run_audit_fgsea(tmp_path, name, *opts):
+    "Run fgsea on the audit's table; its output table and module JSON params"
+    import json
+    from de_toolkit.enrich import main
+
+    out = tmp_path / f"{name}.csv"
+    report = tmp_path / f"{name}_report"
+    main(
+        [
+            "detk-enrich",
+            "fgsea",
+            "-c",
+            "condition__treated__stat",
+            *opts,
+            "--report-dir",
+            str(report),
+            "-o",
+            str(out),
+            AUDIT_GMT,
+            AUDIT_DE,
+        ]
+    )
+    (module,) = [json.loads(fn.read_text()) for fn in (report / "json").glob("*.json")]
+    return pandas.read_csv(out), module["params"]
+
+
+@r_test
+@fgsea_test
+@pytest.mark.parametrize("opts", [(), ("-p", "2"), ("--multilevel",)])
+def test_fgsea_same_seed_same_table(tmp_path, opts):
+    first, params = _run_audit_fgsea(tmp_path, "first", "--seed", "1", *opts)
+    second, _ = _run_audit_fgsea(tmp_path, "second", "--seed", "1", *opts)
+    pandas.testing.assert_frame_equal(first, second)
+    assert params["seed"] == 1
+    # the planted set is found either way
+    up = first.set_index("pathway").loc["up"]
+    assert up["NES"] > 2 and up["padj"] < 0.001
+
+
+@r_test
+@fgsea_test
+def test_fgsea_without_seed_records_one_that_replays(tmp_path):
+    first, params = _run_audit_fgsea(tmp_path, "first")
+    seed = params["seed"]
+    assert isinstance(seed, int) and 0 <= seed < 2**31
+    replay, replay_params = _run_audit_fgsea(tmp_path, "replay", "--seed", str(seed))
+    pandas.testing.assert_frame_equal(first, replay)
+    assert replay_params["seed"] == seed
+
+
+@r_test
+@fgsea_test
+def test_fgsea_function_seed(gmt_obj, stat):
+    from de_toolkit.enrich import fgsea
+
+    first = fgsea(gmt_obj, stat, minSize=1, nperm=100, seed=5)
+    second = fgsea(gmt_obj, stat, minSize=1, nperm=100, seed=5)
+    pandas.testing.assert_frame_equal(first, second)
+
+
+@pytest.fixture
+def fgsea_kwargs(monkeypatch):
+    "FGSEARes replaced by a stand-in that needs no R and records its keyword arguments"
+    from de_toolkit import enrich
+
+    calls = []
+
+    class fgseares(enrich.FGSEARes):
+        def __init__(self, gmt, stat, **kwargs):
+            calls.append(kwargs)
+            self["params"] = {"seed": kwargs.get("seed")}
+            self.gsea_res = pandas.DataFrame(
+                {"pval": [0.5], "padj": [0.5], "NES": [1.0], "size": [3]},
+                index=pandas.Index(["set1"], name="pathway"),
+            )
+
+    monkeypatch.setattr(enrich, "FGSEARes", fgseares)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "given, seed", [((), None), (("--seed", "42"), 42), (("--seed", "-3"), -3)]
+)
+def test_fgsea_cli_seed_passed(fgsea_kwargs, gmt_file, tmp_path, given, seed):
+    from de_toolkit.enrich import main
+
+    fn = tmp_path / "res.csv"
+    fn.write_text("gene,score\ngene1,1.5\ngene2,-2\n")
+    main(
+        [
+            "detk-enrich",
+            "fgsea",
+            "--no-report",
+            *given,
+            "-o",
+            str(tmp_path / "out.csv"),
+            gmt_file,
+            str(fn),
+        ]
+    )
+    (kwargs,) = fgsea_kwargs
+    assert kwargs["seed"] == seed
+
+
+@pytest.mark.parametrize("bad", ["abc", "1.5", str(2**31), str(-(2**31))])
+def test_fgsea_cli_bad_seed_is_usage_error(fgsea_kwargs, gmt_file, tmp_path, capsys, bad):
+    from de_toolkit.enrich import main
+
+    fn = tmp_path / "res.csv"
+    fn.write_text("gene,score\ngene1,1.5\ngene2,-2\n")
+    with pytest.raises(SystemExit) as e:
+        main(
+            [
+                "detk-enrich",
+                "fgsea",
+                "--seed",
+                bad,
+                "-o",
+                str(tmp_path / "out.csv"),
+                gmt_file,
+                str(fn),
+            ]
+        )
+    assert e.value.code == 2
+    # checked before fgsea (and R) runs
+    assert fgsea_kwargs == []
+    msg = [line for line in capsys.readouterr().err.splitlines() if "error:" in line]
+    assert len(msg) == 1
+    assert "--seed" in msg[0]
+
+
+def test_check_seed():
+    from de_toolkit.enrich import check_seed
+
+    assert check_seed(0) == 0
+    assert check_seed(2**31 - 1) == 2**31 - 1
+    assert check_seed(-(2**31 - 1)) == -(2**31 - 1)
+    assert check_seed(3.0) == 3
+    for bad in (2**31, -(2**31), 1.5, True):
+        with pytest.raises(ValueError, match="seed"):
+            check_seed(bad)
+
+
+def test_draw_seed():
+    from de_toolkit.enrich import draw_seed
+
+    seeds = {draw_seed() for _ in range(20)}
+    assert all(isinstance(s, int) and 0 <= s < 2**31 for s in seeds)
+    assert len(seeds) > 1

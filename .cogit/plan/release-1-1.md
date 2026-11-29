@@ -6,6 +6,8 @@ acceptance:
   - a JSON preflight reports, before any fit, sample agreement, design rank, size-factor feasibility and the R packages the requested method needs, with a plain-language fix for each problem
   - release CI installs the published wheel and runs counts through to a validated crate with lineage assertions
   - 'every addition is additive under DETK-0001: no 1.0 command line changes meaning'
+issue: 230
+visited: 424b5e5
 ---
 
 # Release 1.1: replayable, inspectable runs

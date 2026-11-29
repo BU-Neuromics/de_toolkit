@@ -7,6 +7,8 @@ acceptance:
 from: [DETK-0604]
 scope: [de_toolkit/report.py, de_toolkit/crate.py, tests/report/, +docs/report.md, +CHANGELOG]
 prev: [DETK-0604, release-1-0-1/run-identity, release-1-0-1/crate-inputs]
+issue: 235
+visited: 424b5e5
 ---
 
 # Optional checksums of each step's files

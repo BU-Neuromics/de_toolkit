@@ -7,6 +7,7 @@ acceptance:
 scope: [de_toolkit/wrapr.py, +tests/, +docs/, +CHANGELOG]
 issue: 239
 visited: 424b5e5
+prev: [DETK-1180]
 ---
 
 # detk-wrapr check lists only its own options

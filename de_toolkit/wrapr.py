@@ -265,6 +265,7 @@ _script_tmpl = """\
 args <- commandArgs(trailingOnly=TRUE)
 counts.fn <- args[1]; metadata.fn <- args[2]; params.fn <- args[3];
 out.fn <- args[4]; metadata.out.fn <- args[5]; params.out.fn <- args[6];
+software.fn <- args[7];
 library(jsonlite)
 json <- readChar(params.fn, file.info(params.fn)$size)
 params <- if(nchar(json) > 0) {{
@@ -292,7 +293,43 @@ read.id.csv <- function(fn, row.names=FALSE) {{
 }}
 
 {script}
+
+# the version of R and of each package the script attached, read from this
+# session for the run's provenance (#233); base packages are part of R
+local({{
+    pkgs <- rev(names(sessionInfo()$otherPkgs))
+    software <- c(
+        list(list(name="R", version=paste(R.version$major, R.version$minor, sep="."))),
+        lapply(pkgs, function(p) list(name=p, version=as.character(packageVersion(p))))
+    )
+    jsonlite::write_json(software, software.fn, auto_unbox=TRUE)
+}})
 """
+
+# the software every R script run in this process loaded, as WrapR.software
+# lists it, in the order first run; a command's record takes it (take_software)
+_session_software = []
+
+
+def _add_software(software):
+    "Add each entry of *software* not already in the process's list"
+    for entry in software:
+        if entry not in _session_software:
+            _session_software.append(entry)
+
+
+def session_software():
+    """The software the R scripts run in this process loaded: a list of
+    ``{"name": ..., "version": ...}``, R first, then each package the scripts
+    attached, each once"""
+    return list(_session_software)
+
+
+def take_software():
+    "session_software(), and forget it, so the next command starts with none"
+    software = session_software()
+    _session_software.clear()
+    return software
 
 
 class WrapR:
@@ -353,6 +390,12 @@ class WrapR:
 
     stderr : str
         string capturing the standard error of the R script
+
+    software : list of dict
+        the version of R and of each package the script attached (base
+        packages left out), read from the R session that ran it:
+        ``[{"name": "R", "version": "4.4.1"}, {"name": "DESeq2", "version":
+        "1.46.0"}, ...]``; empty when the script did not run to its end
 
     retcode : int
         return code of the R process
@@ -500,12 +543,18 @@ class WrapR:
             self._files["params_out"] = open(os.path.join(self.routput_dir, "params_out.json"), "w")
             self._paths["params_out"] = self._files["params_out"].name
 
+        # where the R session writes its software versions
+        self._paths["software"] = os.path.join(self.routput_dir, "software.json")
+        if os.path.exists(self._paths["software"]):
+            os.remove(self._paths["software"])
+
         logger.debug("wrapr paths:\n %s", pformat(self._paths))
 
         # initialize output members
         self.output = None
         self.metadata_out = None
         self.params_out = None
+        self.software = []
 
         self.raise_on_error = raise_on_error
 
@@ -519,7 +568,7 @@ class WrapR:
         cmd = (
             (
                 "{rpath} --vanilla {rscript} {counts_in} {meta_in} {params_in} "
-                "{output} {meta_out} {params_out}"
+                "{output} {meta_out} {params_out} {software}"
             )
             .format(**self._paths)
             .split(" ")
@@ -601,6 +650,14 @@ class WrapR:
                             return e
 
                     self.params_out = flat(self.params_out)
+
+        if self.success and os.path.exists(self._paths["software"]):
+            with open(self._paths["software"]) as f:
+                software = json.load(f)
+            self.software = [
+                {"name": str(e["name"]), "version": str(e["version"])} for e in software
+            ]
+            _add_software(self.software)
 
         logger.info("R script done executing")
 

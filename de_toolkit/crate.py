@@ -31,6 +31,11 @@ module JSON documents under ``<report_dir>/json/``:
   does not hold has neither, nor has any file of a detk command unless a
   recorded step checksummed the same file (it then carries that step's
   checksum, the producer's when one step wrote it and another read it)
+- a step that ran R lists, after the detk tool in its action's
+  ``instrument``, R and each R/Bioconductor package its scripts attached as
+  a ``SoftwareApplication`` with its ``softwareVersion``, read from the R
+  session that ran (the document's ``software``, #233); one entity for each
+  name and version, shared by every action that used it
 - a command that wrote its result to standard output (``out_file_path``
   ``stdout``, the marker) has no ``result`` File for it
 
@@ -218,6 +223,20 @@ def _recorded_tool_id(tool, version):
     return "#tool-" + urllib.parse.quote(f"{tool}-{version}", safe="")
 
 
+def _software_entity_id(name, version):
+    return "#software-" + urllib.parse.quote(f"{name}-{version}", safe="")
+
+
+def _ran_software(doc):
+    """(name, version) of each piece of software besides detk the step of
+    *doc* ran (R and its packages), as its document's ``software`` lists it"""
+    ran = []
+    for entry in doc.get("software") or []:
+        if isinstance(entry, dict) and entry.get("name"):
+            ran.append((str(entry["name"]), str(entry.get("version") or "unknown")))
+    return ran
+
+
 def build_crate(docs, crate_root, report_dir=None):
     """Build the crate JSON-LD (as a dict) for *docs*, a list of module JSON
     documents (as written by DetkModuleJSON), rooted at *crate_root*;
@@ -310,11 +329,27 @@ def build_crate(docs, crate_root, report_dir=None):
                 seen.add(ref["@id"])
                 results.append(ref)
 
+        # R and the packages the step loaded, after the detk tool
+        instrument = [{"@id": sw_id}]
+        for tool, version in _ran_software(doc):
+            ran_id = _software_entity_id(tool, version)
+            software.setdefault(
+                ran_id,
+                {
+                    "@id": ran_id,
+                    "@type": "SoftwareApplication",
+                    "name": tool,
+                    "softwareVersion": version,
+                },
+            )
+            if {"@id": ran_id} not in instrument:
+                instrument.append({"@id": ran_id})
+
         action = {
             "@id": _action_id(doc_id),
             "@type": "CreateAction",
             "name": action_name,
-            "instrument": {"@id": sw_id},
+            "instrument": instrument if len(instrument) > 1 else instrument[0],
         }
         if doc.get("start_time"):
             action["startTime"] = doc["start_time"]

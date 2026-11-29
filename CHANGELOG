@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Additions
+
+- Checksums of each step's files, on request (DETK-0604): with
+  `DETK_CHECKSUMS=1` in the environment, every native detk command records
+  the SHA-256 and size of each file it read or wrote (its inputs, its
+  sample information file and its outputs) in its module JSON, as
+  `checksums`, and the Process Run Crate puts them on each `File` as
+  `sha256` and `contentSize`. Set it once for a whole analysis; no command
+  takes a new option. A document with checksums says `schema_version`
+  1.3; without the variable, the output is as in 1.0 (schema 1.2, no
+  checksums). `detk-util record` checksums its files as before.
+
 ## 1.0.1 (unreleased)
 
 ### Behaviour changes

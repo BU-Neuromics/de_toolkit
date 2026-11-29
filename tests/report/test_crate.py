@@ -236,9 +236,10 @@ COUNTS = "gene,s1,s2,s3,s4\n" + "".join(
 )
 
 
-def run_detk(args, cwd):
-    "Run a detk console script in *cwd*, as a user would; its stdout"
-    env = dict(os.environ)
+def run_detk(args, cwd, env=None):
+    """Run a detk console script in *cwd*, as a user would; its stdout.
+    *env* is added to the environment"""
+    env = {**os.environ, **(env or {})}
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
     p = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
     assert p.returncode == 0, f"{args} failed\n{p.stdout}\n{p.stderr}"
@@ -382,9 +383,11 @@ def test_only_files_record_checksummed_carry_sha256(work):
     """A File carries sha256 and contentSize exactly when detk-util record
     checksummed it (crate.py's docstring, DETK-0061): here norm.csv, which a
     detk command wrote and a recorded step read, and copy.csv, which the
-    recorded step wrote; not counts.csv, which only a detk command read. And
+    recorded step wrote; not counts.csv, which only a detk command read,
+    checksums not asked for (DETK_CHECKSUMS empty, DETK-0604). And
     docs/report.md's crate section says so."""
-    run_detk(["detk-norm", "cpm", "-o", "norm.csv", "counts.csv"], work)
+    off = {"DETK_CHECKSUMS": ""}
+    run_detk(["detk-norm", "cpm", "-o", "norm.csv", "counts.csv"], work, off)
     run_detk(
         [
             "detk-util",
@@ -399,6 +402,7 @@ def test_only_files_record_checksummed_carry_sha256(work):
             "copy.csv",
         ],
         work,
+        off,
     )
     report = work / "detk_report"
     docs = [json.loads(p.read_text()) for p in (report / "json").glob("*.json")]
@@ -423,5 +427,6 @@ def test_only_files_record_checksummed_carry_sha256(work):
     crate_section = page[page.index("## Standards-based provenance") :]
     crate_section = crate_section[: crate_section.index("\n## ", 1)]
     said = " ".join(crate_section.split())
-    assert "only the files `detk-util record` checksummed carry `sha256` and `contentSize`" in said
-    assert "The files of detk commands carry neither" in said
+    assert "a file carries `sha256` and `contentSize` only when a step checksummed it" in said
+    assert "every file of a detk command run with" in said
+    assert "the writer's checksum is the one given" in said

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+### Release process
+
+- Each release is run from counts to a validated crate as installed (#237):
+  `release.yml` installs the built wheel, and after publishing the version
+  PyPI serves, into a clean environment with R, runs `detk-filter`,
+  `detk-norm deseq2`, `detk-de deseq2`, `detk-enrich fgsea -c` and
+  `detk-report generate` on the counts the package ships, validates the
+  crate against the Process Run Crate profile and checks that the fgsea
+  table traces back to the counts and the sample information
+  (`tests/release/check_installed_chain.py`). A failure fails the release
+  run; publishing waits for the wheel's check. A pull request that changes
+  the workflow or the check, and a manual run with a released version, run
+  the checks without publishing (`docs/dev/release.md`).
+
 ## 1.0.1 (unreleased)
 
 ### Behaviour changes

@@ -20,7 +20,7 @@ visited: 424b5e5
 - [x] @human Accept the PR and say to cut the release <!-- s3 -->
 - [x] @developer Push the `v1.0.1` tag, create the GitHub Release, check PyPI, the attached artifacts and the Zenodo version DOI <!-- s4 -->
 - [x] @developer Update CITATION.cff (version 1.0.1, date-released, the version DOI beside the concept DOI); open the PR <!-- s5 -->
-- [ ] @reviewer Review the s5 change and the node's acceptance (PyPI 1.0.1 by release.yml, the Release with sdist and wheel, the DOI) <!-- s6 -->
+- [x] @reviewer Review the s5 change and the node's acceptance (PyPI 1.0.1 by release.yml, the Release with sdist and wheel, the DOI) <!-- s6 -->
 - [ ] @human Accept <!-- s7 -->
 
 ## Notes

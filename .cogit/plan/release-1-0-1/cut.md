@@ -19,7 +19,7 @@ visited: 424b5e5
 - [x] @reviewer Review the version-bump PR against the outcome's acceptance: every other 1.0.1 node done, each audit reproduction test present, no command or option added and the schema unchanged, packaging (`uv build`, `twine check`), CI green including the R job <!-- s2 -->
 - [x] @human Accept the PR and say to cut the release <!-- s3 -->
 - [x] @developer Push the `v1.0.1` tag, create the GitHub Release, check PyPI, the attached artifacts and the Zenodo version DOI <!-- s4 -->
-- [ ] @developer Update CITATION.cff (version 1.0.1, date-released, the version DOI beside the concept DOI); open the PR <!-- s5 -->
+- [x] @developer Update CITATION.cff (version 1.0.1, date-released, the version DOI beside the concept DOI); open the PR <!-- s5 -->
 - [ ] @reviewer Review the s5 change and the node's acceptance (PyPI 1.0.1 by release.yml, the Release with sdist and wheel, the DOI) <!-- s6 -->
 - [ ] @human Accept <!-- s7 -->
 

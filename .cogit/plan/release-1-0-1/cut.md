@@ -9,6 +9,8 @@ scope: [de_toolkit/version.py, pyproject.toml, CHANGELOG, CITATION.cff, README.m
 prev: [release, release-1-0-1/sample-match, release-1-0-1/fgsea-statcol, release-1-0-1/fgsea-input, release-1-0-1/run-identity, release-1-0-1/lineage-test, release-1-0-1/count-checks, release-1-0-1/count-checks-readers, release-1-0-1/skill-guidance, release-1-0-1/quickstart-deseq2, release-1-0-1/r-test-skips, release-1-0-1/crate-inputs, release-1-0-1/outlier-entropy-p, release-1-0-1/outlier-shrink-int, release-1-0-1/test-tmp-output, release-1-0-1/tidy-wrapr-checks, release-1-0-1/outlier-shrink-axis]
 issue: 228
 visited: 424b5e5
+status: done
+done: 7a8eb38
 ---
 
 # Cut 1.0.1
@@ -21,7 +23,7 @@ visited: 424b5e5
 - [x] @developer Push the `v1.0.1` tag, create the GitHub Release, check PyPI, the attached artifacts and the Zenodo version DOI <!-- s4 -->
 - [x] @developer Update CITATION.cff (version 1.0.1, date-released, the version DOI beside the concept DOI); open the PR <!-- s5 -->
 - [x] @reviewer Review the s5 change and the node's acceptance (PyPI 1.0.1 by release.yml, the Release with sdist and wheel, the DOI) <!-- s6 -->
-- [ ] @human Accept <!-- s7 -->
+- [x] @human Accept <!-- s7 -->
 
 ## Notes
 

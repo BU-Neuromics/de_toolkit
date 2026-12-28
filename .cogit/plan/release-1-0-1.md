@@ -8,6 +8,8 @@ acceptance:
 from: [DETK-0600]
 issue: 186
 visited: 557da83
+status: done
+done: 7421ad8
 ---
 
 # Release 1.0.1: fixes from the AI-readiness audit
@@ -31,7 +33,7 @@ visited: 557da83
 - [ ] [detk-util tidy and detk-wrapr run check sample headers and feature IDs](release-1-0-1/tidy-wrapr-checks.md) <!-- s17 -->
 - [ ] [detk-outlier shrink judges each feature across its samples](release-1-0-1/outlier-shrink-axis.md) <!-- s18 -->
 - [ ] [Cut 1.0.1](release-1-0-1/cut.md) <!-- s12 -->
-- [ ] @human Accept: 1.0.1 is out <!-- s13 -->
+- [x] @human Accept: 1.0.1 is out <!-- s13 -->
 
 ## Notes
 

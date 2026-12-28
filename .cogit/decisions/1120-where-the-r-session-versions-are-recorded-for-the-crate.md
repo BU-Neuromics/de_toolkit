@@ -1,12 +1,14 @@
 ---
 template: adr
-state: Proposed
+state: Accepted
 authority: [human]
 date: 2026-11-29
 from: {node: release-1-1/crate-versions, step: s1}
 applies: [release-1-1/crate-versions]
 allowed_by: [reasonable]
 issue: 233
+revisions:
+  - {date: 2026-12-28, by: adamlabadorf, change: Accepted, chosen: A, why: "from the terminal: Schema 1.3 is shared with DETK-1140; reconcile at merge"}
 ---
 
 # Where the R session's versions are recorded, so the crate can name them
@@ -66,6 +68,10 @@ under another R would get a new id and keep two records. Rejected.
 
 ## Decision
 
+Option A: A new optional envelope field `software`, schema 1.3, chosen by adamlabadorf on 2026-12-28, with no recommendation named in its header.
+
+### The recommendation, not chosen
+
 Proposed, for Adam: **A**. It keeps the versions where provenance lives
 (the envelope, beside `detk_version`), is an additive minor schema change
 for 1.1.0, and touches two more files by a few lines. Not applied: the
@@ -73,6 +79,8 @@ in-scope part (wrapr capturing the versions, crate.py naming them, the
 reproduction test) is written on the branch; the PR waits for this answer.
 
 ## Consequences
+
+Written for the recommendation; a session revises it for Option A.
 
 - If A: crate-versions' scope gains de_toolkit/report.py and
   de_toolkit/module_schema.json; the module JSON is 1.3, which the

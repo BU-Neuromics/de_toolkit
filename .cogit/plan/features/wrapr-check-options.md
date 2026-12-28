@@ -16,6 +16,7 @@ prev: [DETK-1180]
 
 - [ ] @developer Fix it with tests and a CHANGELOG entry; open the PR <!-- s1 -->
 - [ ] @reviewer Review the PR <!-- s2 -->
+- [ ] @developer Revise DETK-1180's Consequences for Option A <!-- s4 -->
 - [ ] @human Accept <!-- s3 -->
 
 ## Notes

@@ -1,10 +1,12 @@
 ---
 template: adr
-state: Proposed
+state: Accepted
 authority: [human]
 date: 2026-11-29
 from: {node: features/wrapr-check-options, step: s1}
 applies: [features/wrapr-check-options]
+revisions:
+  - {date: 2026-12-28, by: adamlabadorf, change: Accepted, chosen: A, why: from the terminal}
 ---
 
 # wrapr-check-options regenerates the shell completions and the skill's commands reference its parser change makes stale
@@ -55,12 +57,18 @@ options check rejects.
 
 ## Decision
 
+Option A: regenerate them in this node's PR, and add them to the scope, chosen by adamlabadorf on 2026-12-28, with no recommendation named in its header.
+
+### The recommendation, not chosen
+
 Recommended: **Option A**, as DETK-0940: the files follow mechanically from
 the in-scope parser change, and Option B leaves CI red for no gain. Done in
 the PR's fix commit pending this decision; if rejected, those four files are
 reverted (and CI fails until another node regenerates them).
 
 ## Consequences
+
+Written for the recommendation; a session revises it for Option A.
 
 - The node's scope gains `de_toolkit/completions/detk.{bash,zsh,tcsh}`
   (generated) and `skills/detk/references/commands.md`.

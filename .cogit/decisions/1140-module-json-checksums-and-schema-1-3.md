@@ -1,11 +1,13 @@
 ---
 template: adr
-state: Proposed
+state: Accepted
 authority: [human]
 date: 2026-11-29
 from: {node: release-1-1/crate-checksums, step: s1}
 applies: [release-1-1/crate-checksums]
 issue: 235
+revisions:
+  - {date: 2026-12-28, by: adamlabadorf, change: Accepted, chosen: A, why: "from the terminal: Schema 1.3 is shared with DETK-1120; reconcile at merge"}
 ---
 
 # Module JSON checksums: an optional `checksums` field, schema 1.3, and module_schema.json
@@ -53,10 +55,16 @@ changes every document and an out-of-scope test.
 
 ## Decision
 
+Option A: (recommended, as PR implements), chosen by adamlabadorf on 2026-12-28, with no recommendation named in its header.
+
+### The recommendation, not chosen
+
 Recommended: **A**. The PR implements A within the current scope; on
 acceptance the schema description is one more commit on the same branch.
 
 ## Consequences
+
+Written for the recommendation; a session revises it for Option A.
 
 Under A, release-1-1/crate-checksums's scope gains
 `de_toolkit/module_schema.json`. A reader of a 1.3 document that does not
